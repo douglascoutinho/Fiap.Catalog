@@ -11,10 +11,5 @@
     /// Preco
     /// </summary>
     public decimal Preco { get; set; }
-
-    /// <summary>
-    /// Email de Confirmacao do Pedido
-    /// </summary>
-    public string? Email { get; set; }
   }
 }

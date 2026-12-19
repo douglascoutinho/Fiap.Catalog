@@ -5,11 +5,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using StackExchange.Redis;
 using System.Text;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+
 
 string? sqliteUrl = Environment.GetEnvironmentVariable("SQLITE_URL");
 
@@ -27,16 +27,14 @@ else
 
 builder.Services.AddDbContext<Contexto>(options => options.UseSqlite(connectionString));
 
+
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
   options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 
+
 builder.Services.AddEndpointsApiExplorer();
-
-#region Swagger
-
-
 
 builder.Services.AddSwaggerGen(options =>
 {
@@ -95,10 +93,8 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-#endregion
-
 #region [JWT] 
-var jwtKey = builder.Configuration["Jwt:Key"]?.Length > 0 ? builder.Configuration["Jwt:Key"] : "A506DE7F-4EAC-4F2E-B8CF-0B67D8696117";
+var jwtKey = builder.Configuration["Jwt:Key"];
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
 
 builder.Services.AddAuthentication(options =>
@@ -125,33 +121,7 @@ builder.Services.AddAuthorization(options =>
   options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
 });
 
-#endregion
-
 builder.Services.RegisterDependencies(builder.Configuration);
-
-#region Cache (Redis)
-// Cache (Redis). Sem Redis:ConnectionString, usa um cache em memória local (útil para dev sem Redis).
-var redis = builder.Configuration["Redis:ConnectionString"];
-if (string.IsNullOrWhiteSpace(redis))
-{
-  builder.Services.AddDistributedMemoryCache();
-}
-else
-{
-  var opcoesRedis = ConfigurationOptions.Parse(redis.Trim());
-  opcoesRedis.AbortOnConnectFail = false;          // a API sobe mesmo com o Redis fora do ar
-  opcoesRedis.ConnectTimeout = 2000;
-  opcoesRedis.SyncTimeout = 1000;
-  opcoesRedis.AsyncTimeout = 1000;
-  opcoesRedis.BacklogPolicy = BacklogPolicy.FailFast; // sem Redis, falha rápido e cai no banco
-
-  builder.Services.AddStackExchangeRedisCache(o =>
-  {
-    o.ConfigurationOptions = opcoesRedis;
-    o.InstanceName = "fiap-catalog:";
-  });
-}
-
 #endregion
 
 var app = builder.Build();

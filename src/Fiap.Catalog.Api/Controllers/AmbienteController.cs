@@ -16,40 +16,28 @@ namespace Fiap.Catalog.Api.Controllers
     }
 
     /// <summary>
-    /// Verificar se as variáveis de ambiente (Azure Storage, MongoDB e JWT) estão sendo carregadas corretamente.
-    /// Nenhum segredo é devolvido: só indicadores e nomes.
+    /// Verrificar se as variáveis de ambiente do RabbitMQ etao sendo carregadas corretamente.
     /// </summary>
     /// <returns></returns>
     /// <response code="200"></response>
-    [HttpGet("Variavel-Secret-V2")]
+    [HttpGet("Variavel-Secret")]
     [ProducesResponseType(typeof(string), 200)]
     [AllowAnonymous]
     public IActionResult Variavel()
     {
-      var azureConnectionString = _configuration["AzureStorage:ConnectionString"];
-
       var variaveis = new
       {
-        azureStorageConfigurado = !string.IsNullOrWhiteSpace(azureConnectionString),
-        azureStorageConta = ObterNomeConta(azureConnectionString),
-        mongoDbConfigurado = !string.IsNullOrWhiteSpace(_configuration["MongoDb:ConnectionString"]),
-        mongoDbBanco = _configuration["MongoDb:Database"],
-        redisConfigurado = !string.IsNullOrWhiteSpace(_configuration["Redis:ConnectionString"]),
-        jwtKeyConfigurada = !string.IsNullOrWhiteSpace(_configuration["Jwt:Key"]),
-        jwtIssuer = _configuration["Jwt:Issuer"],
+        hosterName = _configuration["RabbitMQ:Host"],
+        port = _configuration["RabbitMQ:Port"],
+        userName = _configuration["RabbitMQ:User"],
+        password = _configuration["RabbitMQ:Password"],
+        virtualHost = _configuration["RabbitMQ:VirtualHost"],
         sqliteUrl = Environment.GetEnvironmentVariable("SQLITE_URL"),
         ambiente = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
       };
 
       return Ok(variaveis);
-    }
-
-    private static string? ObterNomeConta(string? connectionString)
-    {
-      return connectionString?
-        .Split(';', StringSplitOptions.RemoveEmptyEntries)
-        .FirstOrDefault(p => p.StartsWith("AccountName=", StringComparison.OrdinalIgnoreCase))?
-        .Substring("AccountName=".Length);
+ 
     }
   }
 }

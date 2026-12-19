@@ -18,11 +18,6 @@
     public decimal? Preco { get; set; }
 
     /// <summary>
-    /// Chave Cache
-    /// </summary>
-    public Guid Chave { get; set; }
-
-    /// <summary>
     /// Ativo
     /// </summary>
     public bool Ativo { get; set; }

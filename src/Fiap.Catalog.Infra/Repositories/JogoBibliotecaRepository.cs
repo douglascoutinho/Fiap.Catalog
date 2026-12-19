@@ -7,9 +7,9 @@ namespace Fiap.Catalog.Infra.Repositories
 {
   public class JogoBibliotecaRepository : BaseRepository<JogoBiblioteca>, IJogoBibliotecaRepository
   {
-    readonly Contexto _contexto;
+    readonly Contexto? _contexto;
 
-    public JogoBibliotecaRepository(Contexto contexto) : base(contexto)
+    public JogoBibliotecaRepository(Contexto? contexto) : base(contexto)
     {
       _contexto = contexto;
     }

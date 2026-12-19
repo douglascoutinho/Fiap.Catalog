@@ -5,11 +5,11 @@ namespace Fiap.Catalog.Infra.Data.EntityFramework
 {
   public class Contexto : DbContext
   {
-    protected Contexto() : base() { }
+    readonly string _defaultSchema;
 
     public static string DefaultSchema { get { return "dbo"; } }
 
-    readonly string _defaultSchema = DefaultSchema;
+    protected Contexto() : base() { }
 
     public Contexto(DbContextOptions<Contexto> options, string defaultSchema = "dbo") : base(options)
     {
