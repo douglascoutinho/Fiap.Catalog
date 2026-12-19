@@ -14,7 +14,7 @@
 
     public string? Nome { get; private set; }
     public decimal Preco { get; private set; }
-    public virtual ICollection<JogoBiblioteca> JogoBibliotecas { get; private set; }
+    public virtual ICollection<JogoBiblioteca> JogoBibliotecas { get; private set; } = new List<JogoBiblioteca>();
 
     internal void Atualizar(string? nome, decimal preco, bool ativo)
     {

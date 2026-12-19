@@ -1,29 +1,47 @@
-x-rabbit-env: &rabbit-env
-  RabbitMQ__HostName: rabbitmq
-  RabbitMQ__Port: 5672
-  RabbitMQ__UserName: admin
-  RabbitMQ__Password: admin1234
-  RabbitMQ__VirtualHost: /
+# Ambiente local: Azurite (emulador das filas do Azure) + MongoDB + Redis (cache) + API de catálogo.
+# Para usar uma conta real do Azure, defina AZURE_STORAGE_CONNECTION_STRING antes de subir.
+# A chave do JWT vem de JWT_KEY (mínimo de 16 caracteres) e precisa ser a MESMA da API de usuários,
+# que é quem gera os tokens. Sem ela, usa a chave de demonstração abaixo.
+#
+# O "name" evita conflito com o compose da API de usuários (as duas pastas se chamam "src").
+# As portas do Azurite e do MongoDB no host são diferentes das da API de usuários (10002, 27018 e 6380),
+# então as duas APIs podem rodar ao mesmo tempo.
+name: fiap-catalog
+
+x-azure-storage-env: &azure-storage-env
+  AzureStorage__ConnectionString: "${AZURE_STORAGE_CONNECTION_STRING:-DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;QueueEndpoint=http://azurite:10001/devstoreaccount1;}"
 
 services:
-  rabbitmq:
-    image: rabbitmq:3.11-management
-    container_name: rabbitmq
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    container_name: azurite-catalog
+    command: azurite-queue --queueHost 0.0.0.0 --location /data --skipApiVersionCheck
     ports:
-      - "5672:5672"
-      - "15672:15672"
-    environment:
-      RABBITMQ_DEFAULT_USER: admin
-      RABBITMQ_DEFAULT_PASS: admin1234
+      - "10002:10001"
     volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
+      - azurite_data:/data
     networks:
       - app_net
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    container_name: mongo-catalog
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - app_net
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis-catalog
+    ports:
+      - "6380:6379"
+    networks:
+      - app_net
     restart: unless-stopped
 
   api-catalog:
@@ -34,15 +52,20 @@ services:
     ports:
       - "8082:8082"
     environment:
-      <<: *rabbit-env
+      <<: *azure-storage-env
+      MongoDb__ConnectionString: "mongodb://mongo:27017"
+      Redis__ConnectionString: "redis:6379"
+      Jwt__Key: "${JWT_KEY:-A506DE7F-4EAC-4F2E-B8CF-0B67D8696117}"
     depends_on:
-      rabbitmq:
-        condition: service_healthy
+      - azurite
+      - mongo
+      - redis
     networks:
       - app_net
 
 volumes:
-  rabbitmq_data:
+  azurite_data:
+  mongo_data:
 
 networks:
   app_net:

@@ -13,6 +13,7 @@
 		  <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.29"></PackageReference>
 		  <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="2.2.0" />
 		  <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.29" />
+		  <PackageReference Include="MongoDB.Driver" Version="3.*" />
 	 </ItemGroup>
 
 	 <ItemGroup>
