@@ -16,6 +16,6 @@
     public int Id_Usuario { get; private set; }
     public int Id_Jogo { get; private set; }
     public decimal Preco { get; private set; }
-    public virtual Jogo Jogo { get; private set; }
+    public virtual Jogo Jogo { get; private set; } = null!;
   }
 }
