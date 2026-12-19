@@ -59,7 +59,7 @@ namespace Fiap.Catalog.Api.Controllers
 
       var comprar = new JogoBiblioteca(idUsuario: idUsuario, idJogo: dto.Id_Jogo,  preco: dto.Preco);
 
-      await _bibliotecaService.RealizarPedido(comprar, dto.Email ?? string.Empty);
+      await _bibliotecaService.RealizarPedido(comprar);
 
       return Ok("Pedido Realizado Com Sucesso.");
     }

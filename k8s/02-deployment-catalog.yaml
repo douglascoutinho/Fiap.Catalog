@@ -16,31 +16,25 @@ spec:
     spec:
       containers:
         - name: container-catalog-api
-          image: douglasloc/src-api-catalog:v3
+          image: douglasloc/src-api-catalog:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8082
           envFrom:
+            - configMapRef:
+                name: configmap-rabbitmq
             - secretRef:
                 name: catalog-data-base-credentials
-            - secretRef:
-                name: catalog-key-credentials
           env:
-            - name: AzureStorage__ConnectionString
-              valueFrom:
-                secretKeyRef:
-                  name: azure-storage-credentials
-                  key: connection-string
-            - name: MongoDb__ConnectionString
-              value: "mongodb://mongodb-svc:27017"
-            - name: MongoDb__Database
-              value: "fiap_catalog"
-            - name: Redis__ConnectionString
-              value: "redis-svc:6379"
             - name: ASPNETCORE_URLS
               value: "http://+:8082"
             - name: ASPNETCORE_ENVIRONMENT
               value: "Development"
+            - name: RabbitMQ__Password
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-credentials
+                  key: RABBITMQ_PASSWORD
           readinessProbe:
             tcpSocket:
               port: 8082

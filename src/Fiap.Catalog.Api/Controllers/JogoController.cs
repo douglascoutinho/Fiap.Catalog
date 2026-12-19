@@ -1,9 +1,12 @@
+using Fiap.Catalog.Api.Models.Biblioteca;
 using Fiap.Catalog.Api.Models.Jogo;
-using Fiap.Catalog.Api.Services.Cache;
+using Fiap.Catalog.Api.Services.Extensions;
 using Fiap.Catalog.Domain.Entity;
 using Fiap.Catalog.Domain.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 
 namespace Fiap.Catalog.Api.Controllers
 {
@@ -13,12 +16,10 @@ namespace Fiap.Catalog.Api.Controllers
   public class JogoController : ControllerBase
   {
     readonly JogoService _jogoService;
-    readonly CatalogoCache _cache;
 
-    public JogoController(JogoService jogoService, CatalogoCache cache)
+    public JogoController(JogoService jogoService)
     {
       _jogoService = jogoService;
-      _cache = cache;
     }
 
     /// <summary>
@@ -29,28 +30,21 @@ namespace Fiap.Catalog.Api.Controllers
     /// <response code="200">Lista de Todos as Jogos Encontrados</response>
     [HttpGet("")]
     [ProducesResponseType(typeof(GetJogosResponseDto[]), 200)]
-    public async Task<IActionResult> Get(
+    public IActionResult Get(
       [FromQuery] bool? ativado,
       [FromQuery] int offSet = 0,
       [FromQuery] int limit = 50)
     {
-      // Consulta cacheada no Redis (TTL curto; invalidada ao cadastrar ou alterar um jogo)
-      var dto = await _cache.ObterOuCriarAsync($"lista:{ativado}:{offSet}:{limit}", () =>
+      IEnumerable<Jogo> dados = _jogoService.Buscar(ativado, offSet, limit);
+
+      var dto = dados.Select(x => new GetJogosResponseDto
       {
-        IEnumerable<Jogo> dados = _jogoService.Buscar(ativado, offSet, limit);
-
-        var chave = Guid.NewGuid();
-
-        return dados.Select(x => new GetJogosResponseDto
-        {
-          Id = x.Id,
-          Nome = x.Nome,
-          Preco = x.Preco,
-          Chave = chave,
-          Ativo = x.Ativo,
-          DataCadastro = x.DataCadastro
-        }).ToArray();
-      });
+        Id = x.Id,
+        Nome = x.Nome,
+        Preco = x.Preco,
+        Ativo = x.Ativo,
+        DataCadastro = x.DataCadastro
+      }).ToArray();
 
       return Ok(dto);
     }
@@ -63,21 +57,18 @@ namespace Fiap.Catalog.Api.Controllers
     /// <response code="200">Jogo Encontrado</response>
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(GetJogoResponseDto), 200)]
-    public async Task<IActionResult> GetById([FromRoute] int id)
+    public IActionResult GetById([FromRoute] int id)
     {
-      var dto = await _cache.ObterOuCriarAsync($"id:{id}", () =>
-      {
-        var jogo = _jogoService.BuscarPorId(id);
+      var jogo = _jogoService.BuscarPorId(id);
 
-        return new GetJogoResponseDto
-        {
-          Id = jogo.Id,
-          Nome = jogo.Nome,
-          Preco = jogo.Preco,
-          Ativo = jogo.Ativo,
-          DataCadastro = jogo.DataCadastro
-        };
-      });
+      var dto = new GetJogoResponseDto
+      {
+        Id = jogo.Id,
+        Nome = jogo.Nome,
+        Preco = jogo.Preco,
+        Ativo = jogo.Ativo,
+        DataCadastro = jogo.DataCadastro
+      };
 
       return Ok(dto);
     }
@@ -91,15 +82,33 @@ namespace Fiap.Catalog.Api.Controllers
     /// <response code="200"></response>
     [HttpPost("")]
     [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Post([FromBody] PostJogoRequestDto dto)
+    public IActionResult Post([FromBody] PostJogoRequestDto dto)
     {
       var jogo = new Jogo(dto.Nome, dto.Preco);  
 
       _jogoService.Incluir(jogo);
 
-      await _cache.InvalidarJogosAsync();
-
       return Ok("Jogo Cadastrado Com Sucesso.");
+    }
+
+
+    /// <summary>
+    /// Inclui um Jogo
+    /// </summary>
+    /// <param name="dto">Corpo da requisição</param>
+    /// <returns></returns>
+    /// <response code="200"></response>
+    [HttpPost("Comprar")]
+    [ProducesResponseType(typeof(string), 200)]
+    public IActionResult PostComprar([FromBody] PostBibliotecaRequestDto dto)
+    {
+      var idUsuario = User.ConsultarUsuario();  
+
+      var comprar = new JogoBiblioteca(dto.Id_Jogo, idUsuario, dto. Preco);
+
+      _jogoService.Comprar(comprar);
+
+      return Ok("Compra Realizada Com Sucesso.");
     }
 
     /// <summary>
@@ -111,7 +120,7 @@ namespace Fiap.Catalog.Api.Controllers
     /// <response code="200"></response>
     [HttpPut("{id}")]
     [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Put([FromRoute] int id, PutJogoRequestDto put)
+    public IActionResult Put([FromRoute] int id, PutJogoRequestDto put)
     {
       var jogoExistente = _jogoService.BuscarPorId(id);
 
@@ -121,8 +130,6 @@ namespace Fiap.Catalog.Api.Controllers
         put.Preco,
         put.Ativo
       );
-      
-      await _cache.InvalidarJogosAsync();
 
       return Ok("Jogo Atualizado Com Sucesso.");
     }

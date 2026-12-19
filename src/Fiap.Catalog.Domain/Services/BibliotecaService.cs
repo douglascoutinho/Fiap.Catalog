@@ -1,24 +1,20 @@
-using Fiap.Catalog.Domain.Entity;
-using Fiap.Catalog.Domain.Entity.Enum;
+﻿using Fiap.Catalog.Domain.Entity;
 using Fiap.Catalog.Domain.Repositories;
 using Fiap.Catalog.Domain.Services.Event;
 using Fiap.Catalog.Domain.Services.Interface;
 using System.Data;
-using System.Globalization;
 
 namespace Fiap.Catalog.Domain.Services
 {
   public class BibliotecaService
   {
     IJogoBibliotecaRepository _jogoBibliotecaRepository;
-    IQueueService _queue;
-    IEventoCatalogoRepository _eventos;
+    IRabbitMQService _rabbitMQ;
 
-    public BibliotecaService(IJogoBibliotecaRepository jogoBibliotecaRepository, IQueueService queue, IEventoCatalogoRepository eventos)
+    public BibliotecaService(IJogoBibliotecaRepository jogoBibliotecaRepository, IRabbitMQService rabbitMQ)
     {
       _jogoBibliotecaRepository = jogoBibliotecaRepository;
-      _queue = queue;
-      _eventos = eventos;
+      _rabbitMQ = rabbitMQ;
     }
 
     public ICollection<JogoBiblioteca> Buscar(bool? ativo, int offSet, int limit)
@@ -33,7 +29,7 @@ namespace Fiap.Catalog.Domain.Services
       return query.ToList();
     }
 
-    public async Task RealizarPedido(JogoBiblioteca comprar, string email)
+    public async Task RealizarPedido(JogoBiblioteca comprar)
     {
       var result = new EventResult<ProcessarPagamentoEvent>
       {
@@ -44,67 +40,28 @@ namespace Fiap.Catalog.Domain.Services
         {
           IdUsuario = comprar.Id_Usuario,
           IdJogo = comprar.Id_Jogo,
-          Email = email,
           Preco = comprar.Preco
         }
       };
 
-      // Envia mensagem para a fila do Azure (Api - Pagamento) solicitando a aprovação do pagamento
-      await _queue.SendMessageAsync("queue-order-placed", result);
-
-      _eventos.Registrar(new EventoCatalogo
-      (
-        tipo: TipoEventoCatalogoEnum.PedidoRealizado.ToString(),
-        jogoId: comprar.Id_Jogo,
-        usuarioId: comprar.Id_Usuario,
-        detalhes: new Dictionary<string, string>
-        {
-          ["preco"] = comprar.Preco.ToString(CultureInfo.InvariantCulture),
-          ["chave"] = result.Key.ToString()
-        }
-      ));
-    }
+      // Envia mensagem para o RabbitMQ (Api - Pagamento) solicitando a aprovação do pagamento
+      await _rabbitMQ.SendMessageAsync(result, "queue-order-placed");
+    }    
 
     public async Task Incluir(EventResult<ProcessarPagamentoEvent>? eventResult)
     {
-      // Mensagem vazia ou sem dados: não há o que incluir na biblioteca.
-      if (eventResult?.Data is null) return;
-
-      if (eventResult.Data.StatusPagamento == Entity.Enum.StatusPagamentoEnum.Reprovado)
-      {
-        _eventos.Registrar(new EventoCatalogo
-        (
-          tipo: TipoEventoCatalogoEnum.PagamentoReprovado.ToString(),
-          jogoId: eventResult.Data.IdJogo,
-          usuarioId: eventResult.Data.IdUsuario,
-          detalhes: new Dictionary<string, string> { ["chave"] = eventResult.Key.ToString() }
-        ));
-
-        return;
-      }
+      if (eventResult?.Data?.StatusPagamento == Entity.Enum.StatusPagamentoEnum.Reprovado) return;
 
       var adicinarBiblioteca = new JogoBiblioteca
       (
-        idUsuario: eventResult.Data.IdUsuario,
-        idJogo: eventResult.Data.IdJogo,
-        preco: eventResult.Data.Preco
+        idUsuario: eventResult?.Data?.IdUsuario ?? 0,
+        idJogo : eventResult?.Data?.IdJogo ?? 0,
+        preco : eventResult?.Data?.Preco ?? 0
       );
 
       _jogoBibliotecaRepository.Add(adicinarBiblioteca);
 
       _jogoBibliotecaRepository.Commit();
-
-      _eventos.Registrar(new EventoCatalogo
-      (
-        tipo: TipoEventoCatalogoEnum.PagamentoAprovado.ToString(),
-        jogoId: eventResult.Data.IdJogo,
-        usuarioId: eventResult.Data.IdUsuario,
-        detalhes: new Dictionary<string, string>
-        {
-          ["preco"] = eventResult.Data.Preco.ToString(CultureInfo.InvariantCulture),
-          ["chave"] = eventResult.Key.ToString()
-        }
-      ));
     }
   }
 }

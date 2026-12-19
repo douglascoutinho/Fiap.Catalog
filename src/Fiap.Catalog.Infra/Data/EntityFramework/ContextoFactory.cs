@@ -7,6 +7,8 @@ namespace Fiap.Catalog.Infra.Data.EntityFramework
 {
   public class ContextoFactory : IDesignTimeDbContextFactory<Contexto>
   {
+    public IConfigurationRoot Configuration { get; set; }
+
     public Contexto CreateDbContext(string[] args)
     {
       var path = Directory.GetCurrentDirectory();
